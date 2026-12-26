@@ -32,11 +32,11 @@ footer b{color:var(--ink)}
 </head>
 <body>
 <header>
-  <a class="home" id="home" href="../index.html" aria-label="Moyu Works 主頁" title="Moyu Works 主頁"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.500 12 5l8 6.500M6.500 10v9h11v-9"/></svg></a>
+  <a class="home" id="home" href="../index.html" aria-label="主頁" title="主頁"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.500 12 5l8 6.500M6.500 10v9h11v-9"/></svg></a>
   <script>
   { // 由中文主頁嚟就返中文主頁；玩完遊戲返嚟都記得
     let zh = location.hash === "#zh";
-    try { if (zh) sessionStorage.setItem("moyu-zh", "1"); else zh = sessionStorage.getItem("moyu-zh") === "1" && document.referrer.includes("/camera-game/"); } catch (e) {}
+    try { if (zh) sessionStorage.setItem("home-zh", "1"); else zh = sessionStorage.getItem("home-zh") === "1" && document.referrer.includes("/camera-game/"); } catch (e) {}
     if (zh) document.getElementById("home").href = "../zh/index.html";
   }
   </script>
