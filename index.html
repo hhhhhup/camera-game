@@ -22,6 +22,9 @@ a.card:hover,a.card:focus-visible{transform:translateY(-4px)}
 .txt h2{margin:0;font-size:22px;font-weight:900}
 .txt p{margin:0;color:var(--mute);font-size:15px;flex:1}
 .go{margin-top:8px;align-self:flex-start;background:var(--y);color:#222;font-weight:900;border-radius:30px;padding:8px 20px}
+.home{display:grid;place-items:center;width:44px;height:44px;margin:0 0 20px;border-radius:50%;background:#2a2c36;color:var(--ink)}
+.home:hover{background:#363947}
+.home:focus-visible{outline:2px solid var(--y);outline-offset:2px}
 footer{max-width:1240px;margin:auto;padding:0 max(5vw,16px) 48px;color:var(--mute);font-size:14px}
 footer b{color:var(--ink)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -29,6 +32,14 @@ footer b{color:var(--ink)}
 </head>
 <body>
 <header>
+  <a class="home" id="home" href="../index.html" aria-label="Moyu Works 主頁" title="Moyu Works 主頁"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.500 12 5l8 6.500M6.500 10v9h11v-9"/></svg></a>
+  <script>
+  { // 由中文主頁嚟就返中文主頁；玩完遊戲返嚟都記得
+    let zh = location.hash === "#zh";
+    try { if (zh) sessionStorage.setItem("moyu-zh", "1"); else zh = sessionStorage.getItem("moyu-zh") === "1" && document.referrer.includes("/camera-game/"); } catch (e) {}
+    if (zh) document.getElementById("home").href = "../zh/index.html";
+  }
+  </script>
   <h1>鏡頭<span>遊戲機</span></h1>
   <p>開鏡頭，用手、塊面或者成個人嚟玩。電腦、手機、平板都得。</p>
 </header>
