@@ -67,6 +67,7 @@ export async function boot(cfg) {
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 4);
     const s = ac.createBufferSource(), gn = ac.createGain(); gn.gain.value = vol; s.buffer = b; s.connect(gn).connect(ac.destination); s.start();
   };
+  g.audio = () => ac;
   g.emoji = (ch, x, y, size, rot = 0) => {
     ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(ch, 0, 0); ctx.restore();
