@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>張口食嘢</title></head>
+<body><script type="module">
+import {boot, dist, rand, pick, avgP} from "./lib.js";
+const TIME = 60, FOODS = ["🍣","🍩","🍓","🍔","🍰","🥟","🍙","🍤","🍦","🍕"];
+let items, fx, score, ate, t0, spawnT, chomp;
+
+boot({
+  kind: "face",
+  title: "😮 張口食嘢",
+  intro: "擰頭郁身對準跌落嚟嘅食物，<b>張大口</b>就食到！小心 🌶️ 辣椒，食咗會扣 2 分。限時 60 秒。",
+  start(g) { items = []; fx = []; score = 0; ate = 0; t0 = g.now; spawnT = g.now + 800; chomp = 0; g.say("對準食物，張大口！", 1200); },
+  frame(g, dt) {
+    const {W, H, sz, ctx} = g, el = (g.now - t0) / 1000, left = TIME - el;
+    if (g.now > spawnT) {
+      const bad = Math.random() < Math.min(.3, .12 + el / 400);
+      items.push({x: rand(W * .12, W * .88), y: -sz * .06, vy: sz * rand(.18, .28) * (1 + el / 50), ph: rand(0, 6.28), s: sz * .075, bad, ch: bad ? "🌶️" : pick(FOODS)});
+      spawnT = g.now + rand(600, 1100) * Math.max(.55, 1 - el / 90);
+    }
+
+    let mouth = null, open = false, r = sz * .05;
+    const lm = g.res?.faceLandmarks?.[0];
+    if (lm) {
+      const up = g.pt(lm[13]), lo = g.pt(lm[14]), faceH = dist(g.pt(lm[10]), g.pt(lm[152]));
+      mouth = avgP([up, lo]);
+      const jaw = g.res.faceBlendshapes?.[0]?.categories?.find(c => c.categoryName === "jawOpen")?.score;
+      open = jaw != null ? jaw > .3 : dist(up, lo) / faceH > .07;
+      r = Math.max(faceH * .2, sz * .045);
+    }
+
+    for (const f of [...items]) {
+      f.ph += dt * 3; f.y += f.vy * dt; f.x += Math.sin(f.ph) * sz * .04 * dt;
+      if (mouth && open && dist(f, mouth) < r + f.s * .35) {
+        items.splice(items.indexOf(f), 1); chomp = g.now;
+        if (f.bad) { score -= 2; g.say("辣到噴火！🔥", 900); g.beep(180, .4, "sawtooth", .18, 90); fx.push({k: "hot", t: g.now}); }
+        else { score++; ate++; g.beep(660, .06, "square", .1); setTimeout(() => g.beep(990, .08, "square", .1), 70); fx.push({k: "yum", x: mouth.x, y: mouth.y, t: g.now}); }
+        continue;
+      }
+      if (f.y > H + f.s) items.splice(items.indexOf(f), 1);
+      else g.emoji(f.ch, f.x, f.y, f.s);
+    }
+
+    if (mouth) {
+      ctx.lineWidth = 5 * g.dpr; ctx.strokeStyle = open ? "#7dff8a" : "rgba(255,255,255,.6)";
+      ctx.setLineDash(open ? [] : [10, 8]); ctx.beginPath(); ctx.arc(mouth.x, mouth.y, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    } else g.say("搵唔到你塊面，望住鏡頭", 300);
+
+    for (const e of [...fx]) {
+      const a = (g.now - e.t) / 700; if (a > 1) { fx.splice(fx.indexOf(e), 1); continue; }
+      if (e.k === "hot") { ctx.fillStyle = `rgba(255,40,0,${.35 * (1 - a)})`; ctx.fillRect(0, 0, W, H); }
+      else { ctx.globalAlpha = 1 - a; g.text("好味！", e.x, e.y - sz * .12 - a * sz * .06, sz * .05, "#ffe14a"); ctx.globalAlpha = 1; }
+    }
+    g.hud(`😋 ${score} 分`, `⏱ ${Math.max(0, Math.ceil(left))}`);
+    if (left <= 0) g.end("食飽喇！", `食咗 ${ate} 樣嘢，共 ${score} 分`);
+  }
+});
+</script></body></html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>人形穿牆</title></head>
+<body><script type="module">
+import {boot, dist, pick, avgP} from "./lib.js";
+// 角度：0＝向畫面右、90＝向下、-90＝向上。次序：左上臂、左前臂、右上臂、右前臂（畫面左右）
+const POSES = [
+  {name: "T 字", a: [180, 180, 0, 0]},
+  {name: "雙手舉高 Y", a: [-125, -125, -55, -55]},
+  {name: "大力士", a: [180, -90, 0, -90]},
+  {name: "一手舉高", a: [-90, -90, 90, 90]},
+  {name: "叉腰", a: [120, 45, 60, 135]},
+  {name: "斜線", a: [135, 135, -45, -45]},
+  {name: "反斜線", a: [-135, -135, 45, 45]},
+  {name: "一邊平舉", a: [180, 180, 90, 90]},
+  {name: "交叉手", a: [60, 0, 120, 180]},
+  {name: "飛機", a: [160, 160, 20, 20]}
+];
+const GOAL = 10, TOL = 38;
+let wall, passed, lives, n, flash, off, octx;
+
+const ang = (a, b) => Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+const diff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+function body(g) {
+  const lm = g.res?.landmarks?.[0]; if (!lm) return null;
+  const P = i => g.pt(lm[i]);
+  let [sA, eA, wA, sB, eB, wB] = [11, 13, 15, 12, 14, 16].map(P);
+  if (sA.x > sB.x) [sA, eA, wA, sB, eB, wB] = [sB, eB, wB, sA, eA, wA];   // A＝畫面左邊
+  if ([sA, eA, wA, sB, eB, wB].some(p => p.v < .45)) return null;
+  const hips = [P(23), P(24)], nose = P(0);
+  return {sA, eA, wA, sB, eB, wB, nose, hip: avgP(hips), mid: avgP([sA, sB]), sw: dist(sA, sB),
+    up: (dist(sA, eA) + dist(sB, eB)) / 2, fo: (dist(eA, wA) + dist(eB, wB)) / 2,
+    angs: [ang(sA, eA), ang(eA, wA), ang(sB, eB), ang(eB, wB)]};
+}
+function nextWall(g) {
+  n++; const p = pick(POSES.filter(q => q !== wall?.pose));
+  wall = {pose: p, t: g.now, dur: Math.max(3.2, 5.5 - n * .22) * 1000};
+  g.say(p.name, 1000);
+}
+function figure(c, b, a, w) {   // 用玩家身形砌出目標姿勢
+  const pol = (p, deg, len) => ({x: p.x + Math.cos(deg * Math.PI / 180) * len, y: p.y + Math.sin(deg * Math.PI / 180) * len});
+  const hd = b.sw * .42, headY = Math.min(b.nose.y, b.mid.y - hd * 1.4);
+  c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = w;
+  c.beginPath();
+  const eA = pol(b.sA, a[0], b.up), eB = pol(b.sB, a[2], b.up);
+  c.moveTo(b.sA.x, b.sA.y); c.lineTo(eA.x, eA.y); const wA = pol(eA, a[1], b.fo); c.lineTo(wA.x, wA.y);
+  c.moveTo(b.sB.x, b.sB.y); c.lineTo(eB.x, eB.y); const wB = pol(eB, a[3], b.fo); c.lineTo(wB.x, wB.y);
+  c.moveTo(b.sA.x, b.sA.y); c.lineTo(b.sB.x, b.sB.y);
+  c.moveTo(b.mid.x, b.mid.y); c.lineTo(b.hip.x, b.hip.y + b.sw * 3);
+  c.stroke();
+  c.lineWidth = w * 1.6; c.beginPath(); c.moveTo(b.mid.x, b.mid.y); c.lineTo(b.hip.x, b.hip.y); c.stroke();
+  c.beginPath(); c.arc(b.nose.x, headY, hd + w * .3, 0, 7); c.fill();
+}
+
+boot({
+  kind: "pose",
+  title: "🧱 人形穿牆",
+  intro: "一幅有人形窿嘅牆會衝埋嚟，喺撞到你之前<b>擺出同個窿一樣嘅手勢</b>就穿得過。企後少少，要<b>上半身同兩隻手</b>入鏡。過 10 幅牆就贏，有 3 條命。",
+  start(g) { passed = 0; lives = 3; n = 0; wall = null; flash = null; off = document.createElement("canvas"); octx = off.getContext("2d"); nextWall(g); },
+  frame(g) {
+    const {W, H, sz, ctx} = g, b = body(g);
+    if (!b) { wall.t += 16; g.say("企後少少，上半身同手要入鏡", 300); g.hud(`🧱 ${passed} / ${GOAL}`, "❤️".repeat(lives) + "🤍".repeat(3 - lives)); return; }
+    const p = Math.min(1, (g.now - wall.t) / wall.dur), ok = b.angs.map((v, i) => diff(v, wall.pose.a[i]) < TOL);
+    const w = b.sw * .5;
+
+    if (off.width !== W || off.height !== H) { off.width = W; off.height = H; }
+    octx.globalCompositeOperation = "source-over"; octx.clearRect(0, 0, W, H);
+    octx.fillStyle = "rgba(190,90,50,.78)"; octx.fillRect(0, 0, W, H);
+    octx.strokeStyle = "rgba(120,50,25,.55)"; octx.lineWidth = 3;
+    for (let y = 0, r = 0; y < H; y += sz * .06, r++) for (let x = (r % 2) * sz * .06; x < W; x += sz * .12) octx.strokeRect(x, y, sz * .12, sz * .06);
+    octx.strokeStyle = octx.fillStyle = "#fff"; figure(octx, b, wall.pose.a, w + 10 * g.dpr);
+    octx.globalCompositeOperation = "destination-out"; figure(octx, b, wall.pose.a, w);
+
+    const s = .25 + .75 * p * p, c = b.mid;
+    ctx.save(); ctx.globalAlpha = .35 + .65 * p; ctx.translate(c.x, c.y); ctx.scale(s, s); ctx.translate(-c.x, -c.y); ctx.drawImage(off, 0, 0); ctx.restore();
+
+    const got = ok.filter(Boolean).length;
+    g.text(`${wall.pose.name}　吻合 ${got}/4`, W / 2, H * .88, sz * .05, got === 4 ? "#7dff8a" : "#fff");
+
+    if (p >= 1) {
+      if (got === 4) { passed++; flash = {c: "rgba(60,255,120,.35)", t: g.now}; g.say("穿過咗！", 800); g.beep(880, .1); setTimeout(() => g.beep(1320, .2), 110); }
+      else { lives--; flash = {c: "rgba(255,40,40,.45)", t: g.now}; g.say("撞牆！", 800); g.noise(.3, .8); }
+      if (passed >= GOAL) return g.end("🏆 全部穿過！", `穿咗 ${passed} 幅牆，身手好靈活！`);
+      if (lives <= 0) return g.end("💥 撞到暈", `穿咗 ${passed} 幅牆，再試吓！`);
+      nextWall(g); wall.t += 900;
+    }
+    if (flash && g.now - flash.t < 500) { ctx.fillStyle = flash.c; ctx.fillRect(0, 0, W, H); }
+    g.hud(`🧱 ${passed} / ${GOAL}`, "❤️".repeat(lives) + "🤍".repeat(3 - lives));
+  }
+});
+</script></body></html>

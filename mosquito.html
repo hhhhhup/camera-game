@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>拍蚊跳繩大挑戰</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#111;color:#fff;font-family:"Noto Sans TC",system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+video{display:none}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:14px 22px;font-weight:900;font-size:26px;text-shadow:0 2px 6px #000;pointer-events:none}
+#hud .pill{background:rgba(0,0,0,.45);border-radius:40px;padding:6px 18px}
+#msg{position:fixed;left:0;right:0;top:42%;text-align:center;font-weight:900;font-size:clamp(36px,7vw,88px);text-shadow:0 4px 14px #000;pointer-events:none}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(10,12,20,.82);text-align:center;padding:24px}
+.screen h1{font-size:clamp(40px,7vw,80px);margin:0;line-height:1.1}
+.screen p{font-size:20px;max-width:640px;margin:0;line-height:1.6;color:#dfe3ea}
+.screen button{font:900 26px "Noto Sans TC",sans-serif;padding:14px 44px;border:0;border-radius:60px;background:#ffcc00;color:#222;cursor:pointer}
+.screen button:disabled{opacity:.5;cursor:wait}
+.hidden{display:none!important}
+#bar{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;z-index:4;padding:0 8px}
+.b{min-height:44px;font:700 16px "Noto Sans TC",sans-serif;color:#fff;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35);border-radius:40px;padding:10px 18px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.b.on{background:#ffcc00;color:#222}
+</style>
+</head>
+<body>
+<video id="v" playsinline muted></video>
+<canvas id="c"></canvas>
+<div id="hud" class="hidden"><span class="pill" id="hudL"></span><span class="pill" id="hudR"></span></div>
+<div id="msg"></div>
+<div id="bar" class="hidden"><a class="b" href="./">🏠 主頁</a><button class="b" id="bL1">第一關</button><button class="b" id="bL2">第二關</button><button class="b" id="bSk">骨架</button></div>
+
+<div id="start" class="screen">
+  <h1>🦟 拍蚊跳繩大挑戰</h1>
+  <p><b>第一關 拍蚊：</b>企喺鏡頭前大約 1 米，上半身同兩隻手入鏡，對準隻蚊兩手一拍！小心唔好拍到蜜蜂。<br>
+  <b>第二關 跳繩：</b>退後到全身入鏡，條繩會跟住你對手轉，轉到腳底就要跳。</p>
+  <button id="go" disabled>載入緊…</button>
+  <a class="b" href="./">返主頁</a>
+  <p id="err" style="color:#ff8a8a"></p>
+</div>
+<div id="end" class="screen hidden">
+  <h1 id="endT"></h1>
+  <p id="endP"></p>
+  <button id="again">再玩</button>
+  <a class="b" href="./">返主頁</a>
+</div>
+
+<script type="module">
+import {PoseLandmarker, FilesetResolver} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const $ = id => document.getElementById(id);
+const cv = $("c"), ctx = cv.getContext("2d"), video = $("v");
+let W = 0, H = 0;
+function resize(){ W = cv.width = innerWidth * devicePixelRatio; H = cv.height = innerHeight * devicePixelRatio; }
+addEventListener("resize", resize); resize();
+
+/* ---------- 載入模型 ---------- */
+let pose;
+try {
+  const files = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+  const opts = d => ({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", delegate:d}, runningMode:"VIDEO", numPoses:1});
+  try { pose = await PoseLandmarker.createFromOptions(files, opts("GPU")); }
+  catch(e){ pose = await PoseLandmarker.createFromOptions(files, opts("CPU")); }
+  $("go").disabled = false; $("go").textContent = "開始";
+} catch(e){ $("err").textContent = "模型載入失敗：" + e.message; }
+
+/* ---------- 聲音 ---------- */
+let ac, buzzGain, buzzOsc;
+function initAudio(){
+  ac = new AudioContext();
+  buzzOsc = ac.createOscillator(); buzzOsc.type = "sawtooth"; buzzOsc.frequency.value = 560;
+  const lfo = ac.createOscillator(); lfo.frequency.value = 23; const lg = ac.createGain(); lg.gain.value = 40;
+  lfo.connect(lg).connect(buzzOsc.frequency);
+  buzzGain = ac.createGain(); stopBuzz();
+  buzzOsc.connect(buzzGain).connect(ac.destination); buzzOsc.start(); lfo.start();
+}
+function stopBuzz(){ if(buzzGain){ buzzGain.gain.cancelScheduledValues(ac.currentTime); buzzGain.gain.setValueAtTime(0, ac.currentTime); } }
+function beep(f, dur=.12, type="square", vol=.15, slide=0){
+  if(!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f, t); if(slide) o.frequency.exponentialRampToValueAtTime(slide, t+dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t+dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur);
+}
+function slap(){ if(!ac) return; const n = ac.sampleRate*.12, b = ac.createBuffer(1,n,ac.sampleRate), d = b.getChannelData(0);
+  for(let i=0;i<n;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/n,4);
+  const s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = .6; s.buffer = b; s.connect(g).connect(ac.destination); s.start(); }
+
+/* ---------- 姿勢資料 ---------- */
+let lm = null, debug = false, lastVT = -1;
+let vs = 1, ox = 0, oy = 0;
+function P(i){ const p = lm[i]; return {x: W - (ox + p.x*video.videoWidth*vs), y: oy + p.y*video.videoHeight*vs, v: p.visibility ?? 1}; }
+function avg(...a){ return {x:a.reduce((s,p)=>s+p.x,0)/a.length, y:a.reduce((s,p)=>s+p.y,0)/a.length, v:Math.min(...a.map(p=>p.v))}; }
+const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+function hands(){ return {L: avg(P(15),P(17),P(19)), R: avg(P(16),P(18),P(20))}; }
+
+/* ---------- 遊戲狀態 ---------- */
+let state = "idle", t0 = 0, now = 0;
+let score = 0, lives = 3, msgUntil = 0;
+const fx = [];
+function say(text, ms=900){ $("msg").textContent = text; msgUntil = now + ms; }
+function hud(l, r){ $("hudL").textContent = l; $("hudR").textContent = r; }
+
+/* 第一關 */
+const L1_GOAL = 10, L1_TIME = 60;
+let bugs = [], dHist = [], clapCD = 0;
+function startL1(){ state = "l1"; score = 0; bugs = []; t0 = now; dHist = []; say("第一關：拍蚊！", 1500); }
+function spawnBug(){
+  const bee = Math.random() < .2 && bugs.some(b=>!b.bee);
+  bugs.push({x: Math.random()<.5 ? -30 : W+30, y: H*(.15+Math.random()*.45), a: Math.random()*6.28, sp: 0, rest: 0, bee, born: now, wing: 0});
+}
+function updL1(dt){
+  const left = L1_TIME - (now - t0)/1000;
+  const want = 2 + Math.min(2, Math.floor(score/4));
+  if(bugs.length < want && Math.random() < dt*1.5) spawnBug();
+  const sz = Math.min(W,H);
+  for(const b of bugs){
+    b.wing += dt*60;
+    if(b.rest > 0){ b.rest -= dt; continue; }
+    b.a += (Math.random()-.5)*dt*9;
+    const cx = W/2, cy = H*.4, k = .9;               // 拉返去畫面中間一帶
+    if(b.x < W*.12 || b.x > W*.88 || b.y < H*.1 || b.y > H*.72) b.a = Math.atan2(cy-b.y, cx-b.x) + (Math.random()-.5)*k;
+    const base = sz*(.12 + score*.012) * (b.bee ? .8 : 1);
+    b.sp = Math.random() < dt*.8 ? base*3.2 : b.sp*.96 + base*.04;     // 間中突然衝刺
+    b.x += Math.cos(b.a)*b.sp*dt; b.y += Math.sin(b.a)*b.sp*dt;
+    if(!b.bee && Math.random() < dt*.25) b.rest = .5 + Math.random()*.8; // 間中停低
+  }
+  if(buzzGain) buzzGain.gain.setTargetAtTime(bugs.some(b=>!b.bee) ? .035 : 0, ac.currentTime, .1);
+
+  if(lm){
+    const {L, R} = hands(), sw = Math.max(80, dist(P(11),P(12)));
+    if(L.v > .4 && R.v > .4){
+      const d = dist(L,R); dHist.push({t: now, d}); dHist = dHist.filter(h => now - h.t < 380);
+      const wasOpen = Math.max(...dHist.map(h=>h.d)) > sw*1.0;
+      if(d < sw*.55 && wasOpen && now > clapCD){
+        clapCD = now + 350; dHist = [];
+        const m = avg(L,R), r = Math.max(sw*.75, sz*.07); let hit = false;
+        for(const b of [...bugs]) if(dist(b,m) < r){
+          hit = true; bugs.splice(bugs.indexOf(b),1);
+          if(b.bee){ score = Math.max(0, score-1); say("好痛！係蜜蜂呀 🐝"); beep(220,.35,"sawtooth",.2,110); fx.push({k:"sting",x:m.x,y:m.y,t:now}); }
+          else { score++; beep(880,.1,"square",.12,1320); fx.push({k:"splat",x:m.x,y:m.y,t:now}); }
+        }
+        slap(); if(!hit) fx.push({k:"puff",x:m.x,y:m.y,t:now});
+      }
+    }
+  }
+  hud("第一關 拍蚊 🦟 " + score + " / " + L1_GOAL, "⏱ " + Math.max(0, Math.ceil(left)));
+  if(score >= L1_GOAL){ stopBuzz(); bugs = []; say("過關！", 1500); beep(660,.15); setTimeout(()=>beep(990,.3),150); state = "toL2"; t0 = now; fullT = 0; }
+  else if(left <= 0){ stopBuzz(); finish(false, "時間到！拍咗 " + score + " 隻蚊，差少少。", 1); }
+}
+function drawBug(b){
+  const s = Math.min(W,H)*.022;
+  ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a);
+  const flap = Math.sin(b.wing)*.6;
+  ctx.fillStyle = "rgba(220,235,255,.55)";
+  for(const sgn of [-1,1]){ ctx.save(); ctx.rotate(sgn*(1.2+flap)); ctx.beginPath(); ctx.ellipse(0, -s*.9, s*.35, s*.9, 0, 0, 7); ctx.fill(); ctx.restore(); }
+  if(b.bee){
+    ctx.fillStyle = "#f6c21a"; ctx.beginPath(); ctx.ellipse(0,0,s*1.1,s*.7,0,0,7); ctx.fill();
+    ctx.fillStyle = "#222"; for(const x of [-.4,.2]) ctx.fillRect(x*s, -s*.66, s*.28, s*1.32);
+    ctx.beginPath(); ctx.arc(s*1.05,0,s*.38,0,7); ctx.fill();
+  } else {
+    ctx.strokeStyle = "#1b1b1b"; ctx.lineWidth = s*.08;
+    for(let i=-1;i<=1;i++){ ctx.beginPath(); ctx.moveTo(i*s*.3,0); ctx.lineTo(i*s*.5-s*.2, s*1.1); ctx.moveTo(i*s*.3,0); ctx.lineTo(i*s*.5-s*.2,-s*1.1); ctx.stroke(); }
+    ctx.fillStyle = "#2a2a2a"; ctx.beginPath(); ctx.ellipse(-s*.3,0,s*.9,s*.28,0,0,7); ctx.fill();
+    ctx.beginPath(); ctx.arc(s*.6,0,s*.25,0,7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(s*.8,0); ctx.lineTo(s*1.5,0); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* 過場 */
+let fullT = 0;
+function fullBody(){
+  if(!lm) return false;
+  const ok = [0,11,12,23,24,27,28].every(i => P(i).v > .55);
+  const a = avg(P(27),P(28)); return ok && a.y < H*.97 && P(0).y > H*.02;
+}
+function updToL2(dt){
+  hud("準備第二關 跳繩 🪢", "");
+  const el = (now - t0)/1000;
+  if(el < 1.6) return;
+  if(fullBody()){ fullT += dt; say(fullT < 1 ? "好！企定定…" : String(Math.ceil(4 - fullT)), 300); }
+  else { fullT = 0; say("退後兩步，全身入鏡 🦶", 300); }
+  if(fullT >= 4) startL2();
+}
+
+/* 第二關 */
+const L2_GOAL = 20;
+let theta = 0, period = 1.5, jumps = 0, baseFoot = null, baseHip = null, lastAir = -1e9, checks = [], pauseUntil = 0, ropeFlash = 0;
+function startL2(){ state = "l2"; jumps = 0; lives = 3; theta = 0; period = 1.5; checks = []; baseFoot = baseHip = null; pauseUntil = now + 600; say("跳！", 800); }
+function updL2(dt){
+  hud("第二關 跳繩 🪢 " + jumps + " / " + L2_GOAL, "❤️".repeat(lives) + "🤍".repeat(3-lives));
+  const seen = fullBody();
+  if(lm && seen){
+    const foot = avg(P(27),P(28)).y, hip = avg(P(23),P(24)).y, bodyH = Math.max(100, foot - P(0).y);
+    const thr = bodyH*.045;
+    if(baseFoot === null){ baseFoot = foot; baseHip = hip; }
+    const air = foot < baseFoot - thr || hip < baseHip - thr*1.1;
+    if(air) lastAir = now;
+    else if(foot > baseFoot - thr*.5){ baseFoot += (foot - baseFoot)*.15; baseHip += (hip - baseHip)*.15; }
+  }
+  if(!seen){ say("搵唔到你，全身企返入鏡", 300); return; }
+  if(now < pauseUntil) return;
+  const prev = theta % (Math.PI*2);
+  theta += Math.PI*2*dt/period;
+  const cur = theta % (Math.PI*2);
+  if(prev < Math.PI && cur >= Math.PI){ checks.push({t: now}); beep(300,.08,"triangle",.12); }
+  for(const c of [...checks]) if(now - c.t > 170){
+    checks.splice(checks.indexOf(c),1);
+    if(lastAir >= c.t - 230){ jumps++; beep(1046,.09,"square",.08); if(jumps % 5 === 0){ period = Math.max(.8, period - .15); say("加速！⚡", 800); } }
+    else { lives--; ropeFlash = now + 500; slap(); say("絆到！", 900); pauseUntil = now + 1200; theta = 0; }
+  }
+  if(jumps >= L2_GOAL) finish(true, "跳咗 " + jumps + " 下，兩關都過晒！🎉", 2);
+  else if(lives <= 0) finish(false, "跳咗 " + jumps + " 下，再嚟過！", 2);
+}
+function drawRope(){
+  if(!lm || !fullBody()) return;
+  let {L, R} = hands();
+  if(L.v < .3 || R.v < .3){ const sL = P(11), sR = P(12); L = {x:sL.x, y:sL.y+80}; R = {x:sR.x, y:sR.y+80}; }
+  const top = P(0).y - (avg(P(27),P(28)).y - P(0).y)*.25, bot = avg(P(27),P(28)).y + 18;
+  const th = theta % (Math.PI*2), by = (top+bot)/2 - Math.cos(th)*(bot-top)/2;
+  const m = avg(L,R), cy = 2*by - m.y;
+  const front = th < Math.PI;
+  ctx.strokeStyle = now < ropeFlash ? "#ff3b3b" : front ? "#ff7a1a" : "rgba(255,122,26,.35)";
+  ctx.lineWidth = (front ? 9 : 5) * devicePixelRatio; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(L.x, L.y); ctx.quadraticCurveTo(m.x, cy, R.x, R.y); ctx.stroke();
+  ctx.fillStyle = "#3b6cff"; for(const h of [L,R]){ ctx.beginPath(); ctx.arc(h.x,h.y,12*devicePixelRatio,0,7); ctx.fill(); }
+}
+
+/* ---------- 結束 ---------- */
+let retryLevel = 1;
+function finish(win, text, lvl){
+  state = "end"; retryLevel = win ? 1 : lvl;
+  $("endT").textContent = win ? "全部過關！🏆" : (lvl === 1 ? "第一關失敗 😵" : "第二關失敗 😵");
+  $("endP").textContent = text;
+  $("again").textContent = win ? "再玩一次" : "再試第" + (lvl === 1 ? "一" : "二") + "關";
+  $("end").classList.remove("hidden");
+}
+$("again").onclick = () => { $("end").classList.add("hidden"); retryLevel === 2 ? (state = "toL2", t0 = now - 2000, fullT = 0) : startL1(); };
+
+/* ---------- 特效 ---------- */
+function drawFx(){
+  const s = Math.min(W,H);
+  for(const f of [...fx]){
+    const a = (now - f.t)/700; if(a > 1){ fx.splice(fx.indexOf(f),1); continue; }
+    ctx.globalAlpha = 1 - a;
+    if(f.k === "splat"){ ctx.fillStyle = "#c4161c"; for(let i=0;i<9;i++){ const g = i*0.7; ctx.beginPath(); ctx.arc(f.x+Math.cos(g)*s*.04*(1+a), f.y+Math.sin(g)*s*.04*(1+a), s*.012, 0, 7); ctx.fill(); }
+      ctx.font = `900 ${s*.07}px "Noto Sans TC"`; ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.fillText("啪！", f.x, f.y - s*.08 - a*40); }
+    if(f.k === "puff"){ ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x, f.y, s*.03 + a*s*.06, 0, 7); ctx.stroke(); }
+    if(f.k === "sting"){ ctx.fillStyle = "rgba(255,40,40,.35)"; ctx.fillRect(0,0,W,H); }
+    ctx.globalAlpha = 1;
+  }
+}
+function drawSkeleton(){
+  if(!lm) return;
+  const pairs = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+  ctx.strokeStyle = "#0f0"; ctx.lineWidth = 3;
+  for(const [a,b] of pairs){ const p = P(a), q = P(b); ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y); ctx.stroke(); }
+}
+
+/* ---------- 主迴圈 ---------- */
+let last = performance.now();
+function loop(){
+  now = performance.now(); const dt = Math.min(.05, (now - last)/1000); last = now;
+  if(video.readyState >= 2){
+    const vw = video.videoWidth, vh = video.videoHeight;
+    vs = Math.max(W/vw, H/vh); ox = (W - vw*vs)/2; oy = (H - vh*vs)/2;
+    if(video.currentTime !== lastVT){ lastVT = video.currentTime; const r = pose.detectForVideo(video, now); lm = r.landmarks && r.landmarks[0] ? r.landmarks[0] : null; }
+    ctx.save(); ctx.translate(W,0); ctx.scale(-1,1); ctx.drawImage(video, ox, oy, vw*vs, vh*vs); ctx.restore();
+  }
+  if(state === "l1") updL1(dt);
+  if(state === "toL2") updToL2(dt);
+  if(state === "l2"){ updL2(dt); drawRope(); }
+  if(state === "l1") bugs.forEach(drawBug);
+  drawFx(); if(debug) drawSkeleton();
+  if(now > msgUntil) $("msg").textContent = "";
+  requestAnimationFrame(loop);
+}
+
+$("go").onclick = async () => {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({video:{width:1280, height:720, facingMode:"user"}, audio:false});
+    video.srcObject = s; await video.play();
+  } catch(e){ $("err").textContent = "開唔到鏡頭：" + e.message + "（請容許瀏覽器用鏡頭）"; return; }
+  initAudio();
+  $("start").classList.add("hidden"); $("hud").classList.remove("hidden"); $("bar").classList.remove("hidden");
+  now = performance.now(); startL1(); requestAnimationFrame(loop);
+};
+function goL1(){ if(state === "idle") return; $("end").classList.add("hidden"); stopBuzz(); startL1(); }
+function goL2(){ if(state === "idle") return; $("end").classList.add("hidden"); stopBuzz(); bugs = []; state = "toL2"; t0 = now - 2000; fullT = 0; }
+function toggleSk(){ debug = !debug; $("bSk").classList.toggle("on", debug); }
+$("bL1").onclick = goL1; $("bL2").onclick = goL2; $("bSk").onclick = toggleSk;
+addEventListener("keydown", e => {
+  if(e.key === "d" || e.key === "D") toggleSk();
+  if(e.key === "1") goL1();
+  if(e.key === "2") goL2();
+});
+</script>
+</body>
+</html>

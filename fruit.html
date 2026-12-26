@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>隔空切水果</title></head>
+<body><script type="module">
+import {boot, dist, rand, pick, segDist} from "./lib.js";
+const FRUITS = ["🍉","🍊","🍎","🍋","🍇","🍍","🥝","🍑","🍌"];
+const JUICE = {"🍉":"#ff3b5c","🍊":"#ff9a1a","🍎":"#ff2d2d","🍋":"#ffe14a","🍇":"#9b4dff","🍍":"#ffd23f","🥝":"#7fd13b","🍑":"#ffa07a","🍌":"#ffe680"};
+let items, parts, trails, score, lives, t0, spawnT, best = 0;
+
+function launch(g, bomb) {
+  const {W, H, sz} = g, s = sz * .11, x = rand(W * .15, W * .85);
+  const h = rand(H * .45, H * .8), vy = -Math.sqrt(2 * H * .9 * h);
+  items.push({x, y: H + s, vx: (W / 2 - x) * rand(.2, .6), vy, r: 0, vr: rand(-3, 3), s, bomb, ch: bomb ? "💣" : pick(FRUITS)});
+}
+function split(g, f, a) {
+  const nx = -Math.sin(a), ny = Math.cos(a), sp = g.sz * .5;
+  for (const side of [-1, 1]) parts.push({k: "half", ch: f.ch, s: f.s, x: f.x, y: f.y, vx: f.vx * .5 + nx * sp * side, vy: f.vy * .3 + ny * sp * side, a, r: f.r, vr: f.vr + side * 4, side, t: g.now});
+  for (let i = 0; i < 14; i++) { const d = rand(0, 6.28), v = rand(.2, .9) * g.sz; parts.push({k: "j", x: f.x, y: f.y, vx: Math.cos(d) * v, vy: Math.sin(d) * v, c: JUICE[f.ch] || "#f55", t: g.now}); }
+}
+
+boot({
+  kind: "hand",
+  title: "🍉 隔空切水果",
+  intro: "舉高手，用<b>食指</b>喺空中快快劃過飛起嘅水果。漏咗水果扣一條命，<b>切中炸彈即刻輸</b>。一刀切中三個以上有 Combo 加分！",
+  start(g) { items = []; parts = []; trails = {}; score = 0; lives = 3; t0 = g.now; spawnT = g.now + 900; g.say("舉高食指，開始！", 1200); },
+  frame(g, dt) {
+    const {W, H, sz, ctx} = g, el = (g.now - t0) / 1000, grav = H * .9;
+    if (g.now > spawnT) {
+      const n = 1 + Math.floor(Math.random() * Math.min(4, 1 + el / 20));
+      for (let i = 0; i < n; i++) launch(g, Math.random() < Math.min(.22, .06 + el / 300));
+      spawnT = g.now + rand(1000, 1800) * Math.max(.5, 1 - el / 120);
+    }
+    for (const f of items) { f.vy += grav * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.r += f.vr * dt; }
+
+    // 食指軌跡＝刀
+    const seen = new Set();
+    for (const h of g.hands()) { seen.add(h.side); (trails[h.side] ||= []).push({x: h.tip.x, y: h.tip.y, t: g.now}); }
+    for (const k in trails) { if (!seen.has(k)) trails[k] = []; trails[k] = trails[k].filter(p => g.now - p.t < 170); }
+    let cut = 0;
+    for (const k in trails) {
+      const tr = trails[k]; if (tr.length < 2) continue;
+      const a = tr[tr.length - 2], b = tr[tr.length - 1], sp = dist(a, b) / Math.max(.001, (b.t - a.t) / 1000);
+      if (sp < sz * 1.0) continue;
+      for (const f of items) {
+        if (f.cut || segDist(f, a, b) > f.s * .6) continue;
+        f.cut = true;
+        if (f.bomb) { g.noise(.6, .9); g.beep(90, .6, "sawtooth", .25, 40); best = Math.max(best, score); g.end("💥 切中炸彈！", `切咗 ${score} 分，最高 ${best} 分`); return; }
+        cut++; score++; split(g, f, Math.atan2(b.y - a.y, b.x - a.x));
+      }
+    }
+    if (cut) { g.noise(.08, .35); g.beep(700 + cut * 150, .08, "triangle", .1); }
+    if (cut >= 3) { score += cut; g.say(`Combo ×${cut}！`, 900); g.beep(1320, .25, "square", .1); }
+
+    for (const f of [...items]) {
+      if (f.cut || (f.vy > 0 && f.y > H + f.s * 2)) {
+        items.splice(items.indexOf(f), 1);
+        if (!f.cut && !f.bomb) {
+          lives--; g.beep(220, .25, "sawtooth", .12, 120); g.say("漏咗！", 600);
+          if (lives <= 0) { best = Math.max(best, score); g.end("遊戲結束", `切咗 ${score} 分，最高 ${best} 分`); return; }
+        }
+      }
+    }
+
+    // 畫水果、半邊、汁
+    for (const f of items) g.emoji(f.ch, f.x, f.y, f.s, f.r);
+    for (const p of [...parts]) {
+      const age = (g.now - p.t) / 1000;
+      if (age > 1.4) { parts.splice(parts.indexOf(p), 1); continue; }
+      p.vy += grav * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.k === "j") { ctx.globalAlpha = 1 - age / 1.4; ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, sz * .008, 0, 7); ctx.fill(); ctx.globalAlpha = 1; continue; }
+      p.r += p.vr * dt;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.beginPath();
+      p.side < 0 ? ctx.rect(-p.s, -p.s, p.s * 2, p.s) : ctx.rect(-p.s, 0, p.s * 2, p.s);
+      ctx.clip(); g.emoji(p.ch, 0, 0, p.s, p.r - p.a); ctx.restore();
+    }
+    // 刀光
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    for (const k in trails) {
+      const tr = trails[k]; if (!tr.length) continue;
+      ctx.save(); ctx.shadowColor = "#9ff"; ctx.shadowBlur = 18; ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = sz * .012;
+      ctx.beginPath(); tr.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); ctx.restore();
+      const q = tr[tr.length - 1]; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(q.x, q.y, sz * .012, 0, 7); ctx.fill();
+    }
+    g.hud(`🍉 ${score} 分`, "❤️".repeat(lives) + "🤍".repeat(3 - lives));
+  }
+});
+</script></body></html>
