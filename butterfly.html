@@ -31,8 +31,8 @@ function drawFly(g, f) {
 boot({
   kind: "hand",
   title: "🦋 隔空捉蝴蝶",
-  intro: "張開手掌慢慢埋近蝴蝶，喺佢身上<b>一下揸拳</b>就捉到！太大動作會嚇走佢哋。金色蝴蝶值 3 分，限時 60 秒。",
-  start(g) { flies = []; fx = []; score = 0; caught = 0; hstate = {}; t0 = g.now; g.say("張開手掌，準備捉！", 1200); },
+  intro: "張開手掌慢慢靠近蝴蝶，在牠身上<b>一握拳</b>就能捉到！動作太大會把牠們嚇跑。金色蝴蝶值 3 分，限時 60 秒。",
+  start(g) { flies = []; fx = []; score = 0; caught = 0; hstate = {}; t0 = g.now; g.say("張開手掌，準備捕捉！", 1200); },
   frame(g, dt) {
     const {W, H, sz, ctx} = g, left = TIME - (g.now - t0) / 1000;
     if (flies.length < 3 + Math.min(2, Math.floor(caught / 5)) && Math.random() < dt * 1.2) spawn(g);
@@ -43,7 +43,7 @@ boot({
       f.ph += dt * 6;
       f.a += (Math.random() - .5) * dt * 4;
       if (f.x < W * .08 || f.x > W * .92 || f.y < H * .1 || f.y > H * .75) f.a = Math.atan2(H * .4 - f.y, W / 2 - f.x) + rand(-.6, .6);
-      for (const h of hs) {   // 手太近又郁得快就飛走
+      for (const h of hs) {   // 手太近又移動得快，蝴蝶就會飛走
         const d = dist(h.palm, f), mv = h.speed || 0;
         if (d < h.size * 3 && mv > sz * 2.5 && f.dart <= 0) { f.a = Math.atan2(f.y - h.palm.y, f.x - h.palm.x); f.dart = .6; }
       }

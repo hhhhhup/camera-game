@@ -20,8 +20,8 @@ function split(g, f, a) {
 boot({
   kind: "hand",
   title: "🍉 隔空切水果",
-  intro: "舉高手，用<b>食指</b>喺空中快快劃過飛起嘅水果。漏咗水果扣一條命，<b>切中炸彈即刻輸</b>。一刀切中三個以上有 Combo 加分！",
-  start(g) { items = []; parts = []; trails = {}; score = 0; lives = 3; t0 = g.now; spawnT = g.now + 900; g.say("舉高食指，開始！", 1200); },
+  intro: "舉起手，用<b>食指</b>在空中快速劃過飛起的水果。漏掉一個水果扣一條命，<b>切中炸彈立即落敗</b>。一刀切中三個以上可獲 Combo 加分！",
+  start(g) { items = []; parts = []; trails = {}; score = 0; lives = 3; t0 = g.now; spawnT = g.now + 900; g.say("舉起食指，開始！", 1200); },
   frame(g, dt) {
     const {W, H, sz, ctx} = g, el = (g.now - t0) / 1000, grav = H * .9;
     if (g.now > spawnT) {
@@ -43,7 +43,7 @@ boot({
       for (const f of items) {
         if (f.cut || segDist(f, a, b) > f.s * .6) continue;
         f.cut = true;
-        if (f.bomb) { g.noise(.6, .9); g.beep(90, .6, "sawtooth", .25, 40); best = Math.max(best, score); g.end("💥 切中炸彈！", `切咗 ${score} 分，最高 ${best} 分`); return; }
+        if (f.bomb) { g.noise(.6, .9); g.beep(90, .6, "sawtooth", .25, 40); best = Math.max(best, score); g.end("💥 切中炸彈！", `得分 ${score}，最高 ${best} 分`); return; }
         cut++; score++; split(g, f, Math.atan2(b.y - a.y, b.x - a.x));
       }
     }
@@ -54,8 +54,8 @@ boot({
       if (f.cut || (f.vy > 0 && f.y > H + f.s * 2)) {
         items.splice(items.indexOf(f), 1);
         if (!f.cut && !f.bomb) {
-          lives--; g.beep(220, .25, "sawtooth", .12, 120); g.say("漏咗！", 600);
-          if (lives <= 0) { best = Math.max(best, score); g.end("遊戲結束", `切咗 ${score} 分，最高 ${best} 分`); return; }
+          lives--; g.beep(220, .25, "sawtooth", .12, 120); g.say("漏掉了！", 600);
+          if (lives <= 0) { best = Math.max(best, score); g.end("遊戲結束", `得分 ${score}，最高 ${best} 分`); return; }
         }
       }
     }

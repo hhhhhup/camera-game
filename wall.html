@@ -36,7 +36,7 @@ function nextWall(g) {
   wall = {pose: p, t: g.now, dur: Math.max(3.2, 5.5 - n * .22) * 1000};
   g.say(p.name, 1000);
 }
-function figure(c, b, a, w) {   // 用玩家身形砌出目標姿勢
+function figure(c, b, a, w) {   // 按玩家身形畫出目標姿勢
   const pol = (p, deg, len) => ({x: p.x + Math.cos(deg * Math.PI / 180) * len, y: p.y + Math.sin(deg * Math.PI / 180) * len});
   const hd = b.sw * .42, headY = Math.min(b.nose.y, b.mid.y - hd * 1.4);
   c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = w;
@@ -54,11 +54,11 @@ function figure(c, b, a, w) {   // 用玩家身形砌出目標姿勢
 boot({
   kind: "pose",
   title: "🧱 人形穿牆",
-  intro: "一幅有人形窿嘅牆會衝埋嚟，喺撞到你之前<b>擺出同個窿一樣嘅手勢</b>就穿得過。企後少少，要<b>上半身同兩隻手</b>入鏡。過 10 幅牆就贏，有 3 條命。",
+  intro: "一面有人形洞口的牆會衝過來，在撞到你之前<b>擺出與洞口相同的姿勢</b>就能穿過。請站後一點，<b>上半身和雙手</b>都要入鏡。穿過 10 面牆即勝出，共有 3 條命。",
   start(g) { passed = 0; lives = 3; n = 0; wall = null; flash = null; off = document.createElement("canvas"); octx = off.getContext("2d"); nextWall(g); },
   frame(g) {
     const {W, H, sz, ctx} = g, b = body(g);
-    if (!b) { wall.t += 16; g.say("企後少少，上半身同手要入鏡", 300); g.hud(`🧱 ${passed} / ${GOAL}`, "❤️".repeat(lives) + "🤍".repeat(3 - lives)); return; }
+    if (!b) { wall.t += 16; g.say("請站後一點，上半身和雙手都要入鏡", 300); g.hud(`🧱 ${passed} / ${GOAL}`, "❤️".repeat(lives) + "🤍".repeat(3 - lives)); return; }
     const p = Math.min(1, (g.now - wall.t) / wall.dur), ok = b.angs.map((v, i) => diff(v, wall.pose.a[i]) < TOL);
     const w = b.sw * .5;
 
@@ -77,10 +77,10 @@ boot({
     g.text(`${wall.pose.name}　吻合 ${got}/4`, W / 2, H * .88, sz * .05, got === 4 ? "#7dff8a" : "#fff");
 
     if (p >= 1) {
-      if (got === 4) { passed++; flash = {c: "rgba(60,255,120,.35)", t: g.now}; g.say("穿過咗！", 800); g.beep(880, .1); setTimeout(() => g.beep(1320, .2), 110); }
+      if (got === 4) { passed++; flash = {c: "rgba(60,255,120,.35)", t: g.now}; g.say("穿過了！", 800); g.beep(880, .1); setTimeout(() => g.beep(1320, .2), 110); }
       else { lives--; flash = {c: "rgba(255,40,40,.45)", t: g.now}; g.say("撞牆！", 800); g.noise(.3, .8); }
-      if (passed >= GOAL) return g.end("🏆 全部穿過！", `穿咗 ${passed} 幅牆，身手好靈活！`);
-      if (lives <= 0) return g.end("💥 撞到暈", `穿咗 ${passed} 幅牆，再試吓！`);
+      if (passed >= GOAL) return g.end("🏆 全部穿過！", `穿過了 ${passed} 面牆，身手真靈活！`);
+      if (lives <= 0) return g.end("💥 撞暈了", `穿過了 ${passed} 面牆，再試一次！`);
       nextWall(g); wall.t += 900;
     }
     if (flash && g.now - flash.t < 500) { ctx.fillStyle = flash.c; ctx.fillRect(0, 0, W, H); }

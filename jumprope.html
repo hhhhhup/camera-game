@@ -30,18 +30,18 @@ function drawRope(g, b) {
 boot({
   kind: "pose",
   title: "🪢 跳繩",
-  intro: "手機或者鏡頭擺遠大約 2 至 3 米，<b>成個人由頭到腳</b>都要入鏡。條繩會跟住你對手轉，聽到「噠」一聲、轉到腳底就要跳。跳夠 20 下就贏，有 3 條命，每 5 下加速一次。",
+  intro: "把手機或鏡頭放在約 2 至 3 米外，<b>全身從頭到腳</b>都要入鏡。跳繩會隨着你的雙手轉動，聽到「噠」一聲、繩轉到腳下時就要跳。跳滿 20 下即勝出，有 3 條命，每 5 下加速一次。",
   start(g) { phase = "wait"; fullT = 0; jumps = 0; lives = 3; theta = 0; period = 1.5; checks = []; baseFoot = baseHip = null; lastAir = -1e9; pauseUntil = 0; flash = 0; },
   frame(g, dt) {
     const b = body(g);
     g.hud(`🪢 ${jumps} / ${GOAL}`, "❤️".repeat(lives) + "🤍".repeat(3 - lives));
     if (phase === "wait") {
-      if (b) { fullT += dt; g.say(fullT < 1 ? "好！企定定…" : String(Math.ceil(4 - fullT)), 300); }
-      else { fullT = 0; g.say("退後啲，由頭到腳都要入鏡 🦶", 300); }
+      if (b) { fullT += dt; g.say(fullT < 1 ? "很好！站穩…" : String(Math.ceil(4 - fullT)), 300); }
+      else { fullT = 0; g.say("請後退一點，從頭到腳都要入鏡 🦶", 300); }
       if (fullT >= 4) { phase = "play"; pauseUntil = g.now + 600; g.say("跳！", 800); }
       return;
     }
-    if (!b) { g.say("搵唔到你，全身企返入鏡", 300); return; }
+    if (!b) { g.say("找不到你，請全身回到鏡頭內", 300); return; }
 
     const bodyH = Math.max(100, b.foot.y - b.nose.y), thr = bodyH * .045;
     if (baseFoot === null) { baseFoot = b.foot.y; baseHip = b.hip.y; }
@@ -57,10 +57,10 @@ boot({
     for (const t of [...checks]) if (g.now - t > 170) {
       checks.splice(checks.indexOf(t), 1);
       if (lastAir >= t - 230) { jumps++; g.beep(1046, .09, "square", .08); if (jumps % 5 === 0) { period = Math.max(.8, period - .15); g.say("加速！⚡", 800); } }
-      else { lives--; flash = g.now + 500; g.noise(.15, .6); g.say("絆到！", 900); pauseUntil = g.now + 1200; theta = 0; }
+      else { lives--; flash = g.now + 500; g.noise(.15, .6); g.say("絆倒了！", 900); pauseUntil = g.now + 1200; theta = 0; }
     }
-    if (jumps >= GOAL) g.end("🏆 跳繩高手！", `連續跳咗 ${jumps} 下`);
-    else if (lives <= 0) g.end("😵 絆親喇", `跳咗 ${jumps} 下，再嚟過！`);
+    if (jumps >= GOAL) g.end("🏆 跳繩高手！", `連續跳了 ${jumps} 下`);
+    else if (lives <= 0) g.end("😵 絆倒了", `跳了 ${jumps} 下，再來一次！`);
   }
 });
 </script></body></html>

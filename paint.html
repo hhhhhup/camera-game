@@ -13,7 +13,7 @@ function fitPaint() {
   if (old) pctx.drawImage(old, 0, 0, g.W, g.H);
 }
 function snapshot() { undo.push(pctx.getImageData(0, 0, paint.width, paint.height)); if (undo.length > 20) undo.shift(); }
-function items() {   // 調色盤：顏色、擦膠、三個粗幼
+function items() {   // 調色盤：顏色、橡皮擦、三種粗細
   const list = [...COLORS.map(c => ({k: "c", c})), {k: "e"}, ...SIZES.map((s, i) => ({k: "s", i}))];
   const s = Math.min(g.sz * .065, g.W / (list.length + 3)), gap = s * .25, tot = list.length * s + (list.length - 1) * gap;
   let x = (g.W - tot) / 2 + s / 2; const y = g.H * .14;
@@ -45,7 +45,7 @@ function stroke(a, b, w) {
 g = await boot({
   kind: "hand",
   title: "🎨 隔空畫畫",
-  intro: "☝️ <b>舉起食指</b>就落筆畫畫；✌️ <b>舉起兩隻手指</b>就移動唔落筆；✋ 張開手掌休息。<br>將指尖停喺上面嘅顏色或者筆粗幼度一陣就揀到，用滑鼠或者手指撳都得。底部有撤銷、清除、儲存同換背景。",
+  intro: "☝️ <b>舉起食指</b>即落筆畫畫；✌️ <b>舉起兩隻手指</b>可移動而不落筆；✋ 張開手掌休息。<br>把指尖停在上方的顏色或筆畫粗細上片刻即可選取，也可以用滑鼠或手指點選。底部有復原、清除、儲存和切換背景。",
   start(G) { g = G; fitPaint(); pctx.clearRect(0, 0, paint.width, paint.height); undo = []; pens = {}; g.say("舉起食指畫畫！", 1500); },
   frame(g, dt) {
     const {ctx, W, H, sz} = g; fitPaint();
@@ -82,7 +82,7 @@ g = await boot({
       if (p >= 1 && !dwell.done) { dwell.done = true; choose(dwell.it); }
     } else dwell = null;
     drawItems(list);
-    g.hud(eraser ? "🧽 擦膠" : "🎨 畫筆", `☝️ 畫　✌️ 移動　背景：${BGS[bg]}`);
+    g.hud(eraser ? "🧽 橡皮擦" : "🎨 畫筆", `☝️ 畫　✌️ 移動　背景：${BGS[bg]}`);
   }
 });
 
@@ -92,7 +92,7 @@ function save() {
   a.href = g.ctx.canvas.toDataURL("image/png"); document.body.appendChild(a); a.click(); a.remove();
   g.say("已儲存 🖼️", 900);
 }
-g.addButton("↩️ 撤銷", () => { const s = undo.pop(); if (s) pctx.putImageData(s, 0, 0); });
+g.addButton("↩️ 復原", () => { const s = undo.pop(); if (s) pctx.putImageData(s, 0, 0); });
 g.addButton("🗑️ 清除", () => { snapshot(); pctx.clearRect(0, 0, paint.width, paint.height); });
 g.addButton("💾 儲存", () => { saveReq = true; });
 const bgBtn = g.addButton("🖼️ 背景", () => { bg = (bg + 1) % BGS.length; });

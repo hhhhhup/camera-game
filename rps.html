@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>包剪揼對戰</title></head>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>猜拳對戰</title></head>
 <body><script type="module">
 import {boot, pick} from "./lib.js";
 const EMO = {rock: "✊", scissors: "✌️", paper: "✋"};
-const NAME = {rock: "揼", scissors: "剪", paper: "包"};
+const NAME = {rock: "石頭", scissors: "剪刀", paper: "布"};
 const BEATS = {rock: "scissors", scissors: "paper", paper: "rock"};
 let me, cpu, round, phase, pt, step, votes, last;
 
@@ -19,8 +19,8 @@ function ready(g, t = 1600) { phase = "ready"; pt = g.now + t; g.say(`第 ${roun
 
 boot({
   kind: "hand",
-  title: "✊ 包剪揼對戰",
-  intro: "對住鏡頭舉起一隻手，跟住「包、剪、揼！」嘅節奏，喺講「揼」嗰下出拳：✊ 揼、✌️ 剪、✋ 包。同電腦玩，<b>先贏兩局</b>就勝出。",
+  title: "✊ 猜拳對戰",
+  intro: "對着鏡頭舉起一隻手，跟着「剪刀、石頭、布！」的節奏，在喊出「布」時出拳：✊ 石頭、✌️ 剪刀、✋ 布。與電腦對戰，<b>先贏兩局</b>即勝出。",
   start(g) { me = 0; cpu = 0; round = 1; last = null; ready(g); },
   frame(g) {
     const {W, H, sz} = g, h = mainHand(g), cur = h ? gesture(h) : null;
@@ -28,7 +28,7 @@ boot({
 
     if (phase === "ready" && g.now > pt) { phase = "count"; step = 0; pt = g.now; }
     if (phase === "count" && g.now >= pt) {
-      const words = ["包", "剪", "揼！"];
+      const words = ["剪刀", "石頭", "布！"];
       g.say(words[step], 600); g.beep(step < 2 ? 520 : 880, .12, "square", .14);
       step++; pt = g.now + 650;
       if (step === 3) { phase = "judge"; votes = {}; pt = g.now + 550; }
@@ -37,12 +37,12 @@ boot({
       if (cur) votes[cur] = (votes[cur] || 0) + 1;
       if (g.now > pt) {
         const mine = Object.keys(votes).sort((a, b) => votes[b] - votes[a])[0];
-        if (!mine) { g.beep(200, .2, "sawtooth", .1); ready(g, 2000); g.say("睇唔到你隻手，再嚟過", 2000); return; }
+        if (!mine) { g.beep(200, .2, "sawtooth", .1); ready(g, 2000); g.say("看不到你的手，再來一次", 2000); return; }
         const theirs = pick(Object.keys(EMO));
         let res;
-        if (mine === theirs) res = "打和！";
-        else if (BEATS[mine] === theirs) { me++; res = "你贏呢局！"; g.beep(880, .1); setTimeout(() => g.beep(1320, .2), 120); }
-        else { cpu++; res = "電腦贏呢局"; g.beep(300, .3, "sawtooth", .1, 150); }
+        if (mine === theirs) res = "平手！";
+        else if (BEATS[mine] === theirs) { me++; res = "你贏了這局！"; g.beep(880, .1); setTimeout(() => g.beep(1320, .2), 120); }
+        else { cpu++; res = "電腦贏了這局"; g.beep(300, .3, "sawtooth", .1, 150); }
         last = {mine, theirs, res}; phase = "show"; pt = g.now + 2300;
       }
     }
@@ -52,9 +52,9 @@ boot({
       g.text("VS", W / 2, H * .38, sz * .07, "#ffcc00");
       g.text(last.res, W / 2, H * .62, sz * .09, last.res.startsWith("你") ? "#7dff8a" : last.res.startsWith("電") ? "#ff8a8a" : "#fff");
       if (g.now > pt) {
-        if (me === 2) return g.end("🏆 你贏咗！", `比分 ${me} : ${cpu}，電腦服咗你`);
-        if (cpu === 2) return g.end("😵 電腦贏咗", `比分 ${me} : ${cpu}，再嚟一鋪？`);
-        if (!last.res.startsWith("打")) round++;
+        if (me === 2) return g.end("🏆 你贏了！", `比分 ${me} : ${cpu}，電腦甘拜下風`);
+        if (cpu === 2) return g.end("😵 電腦贏了", `比分 ${me} : ${cpu}，再來一局？`);
+        if (!last.res.startsWith("平")) round++;
         ready(g);
       }
     }

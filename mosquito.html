@@ -40,7 +40,7 @@ function finish(g, title, text) { buzzVol(g, 0); g.end(title, text); }
 boot({
   kind: "pose",
   title: "🦟 拍蚊",
-  intro: "企喺鏡頭前大約 1 米，<b>上半身同兩隻手</b>要入鏡。對準隻蚊兩手一拍！小心唔好拍到蜜蜂。60 秒內拍死 10 隻就過關。",
+  intro: "站在鏡頭前約 1 米，<b>上半身和雙手</b>都要入鏡。對準蚊子雙手一拍！小心別拍到蜜蜂。60 秒內拍死 10 隻即過關。",
   start(g) { bugs = []; fx = []; score = 0; t0 = g.now; dHist = []; clapCD = 0; buzzOn(g); g.say("拍蚊！", 1200); },
   frame(g, dt) {
     const {W, H, sz, ctx} = g, left = TIME - (g.now - t0) / 1000;
@@ -68,7 +68,7 @@ boot({
           const m = avgP([L, R]), r = Math.max(sw * .75, sz * .07); let hit = false;
           for (const b of [...bugs]) if (dist(b, m) < r) {
             hit = true; bugs.splice(bugs.indexOf(b), 1);
-            if (b.bee) { score = Math.max(0, score - 1); g.say("好痛！係蜜蜂呀 🐝"); g.beep(220, .35, "sawtooth", .2, 110); fx.push({k: "sting", x: m.x, y: m.y, t: g.now}); }
+            if (b.bee) { score = Math.max(0, score - 1); g.say("好痛！是蜜蜂 🐝"); g.beep(220, .35, "sawtooth", .2, 110); fx.push({k: "sting", x: m.x, y: m.y, t: g.now}); }
             else { score++; g.beep(880, .1, "square", .12, 1320); fx.push({k: "splat", x: m.x, y: m.y, t: g.now}); }
           }
           g.noise(.12, .6); if (!hit) fx.push({k: "puff", x: m.x, y: m.y, t: g.now});
@@ -85,8 +85,8 @@ boot({
       ctx.globalAlpha = 1;
     }
     g.hud(`🦟 ${score} / ${GOAL}`, `⏱ ${Math.max(0, Math.ceil(left))}`);
-    if (score >= GOAL) finish(g, "🏆 過關！", `用咗 ${Math.round(TIME - left)} 秒拍死 ${GOAL} 隻蚊`);
-    else if (left <= 0) finish(g, "時間到！", `拍咗 ${score} 隻蚊，差少少，再嚟過！`);
+    if (score >= GOAL) finish(g, "🏆 過關！", `用了 ${Math.round(TIME - left)} 秒拍死 ${GOAL} 隻蚊子`);
+    else if (left <= 0) finish(g, "時間到！", `拍死了 ${score} 隻蚊子，差一點，再來一次！`);
   }
 });
 </script></body></html>

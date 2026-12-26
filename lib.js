@@ -42,8 +42,8 @@ export async function boot(cfg) {
   document.body.insertAdjacentHTML("beforeend", `<video id="v" playsinline muted></video><canvas id="c"></canvas>
 <div id="hud" class="hidden"><span class="pill" id="hudL"></span><span class="pill" id="hudR"></span></div><div id="msg"></div>
 <div id="bar" class="hidden"><a class="b" href="./">🏠 主頁</a><button class="b" id="skel">骨架</button></div>
-<div id="start" class="screen"><h1 id="sT"></h1><p id="sP"></p><button id="go" disabled>載入緊…</button><a class="b" href="./">返主頁</a><p id="err"></p></div>
-<div id="end" class="screen hidden"><h1 id="endT"></h1><p id="endP"></p><div class="row"><button id="again">再玩一次</button><a class="b2" href="./">返主頁</a></div></div>`);
+<div id="start" class="screen"><h1 id="sT"></h1><p id="sP"></p><button id="go" disabled>載入中…</button><a class="b" href="./">返回主頁</a><p id="err"></p></div>
+<div id="end" class="screen hidden"><h1 id="endT"></h1><p id="endP"></p><div class="row"><button id="again">再玩一次</button><a class="b2" href="./">返回主頁</a></div></div>`);
   $("sT").textContent = cfg.title; $("sP").innerHTML = cfg.intro;
   document.title = cfg.title.replace(/^\S+\s/, "");
 
@@ -85,7 +85,7 @@ export async function boot(cfg) {
   $("skel").onclick = () => { g.debug = !g.debug; $("skel").classList.toggle("on", g.debug); };
   addEventListener("keydown", e => { if (e.key === "d" || e.key === "D") $("skel").click(); });
 
-  // 手部資料：21 點轉成畫面座標＋邊隻手指伸直
+  // 手部資料：21 點轉成畫面座標，並判斷哪些手指伸直
   g.hands = () => {
     const r = g.res; if (!r || !r.landmarks) return [];
     return r.landmarks.map((l, i) => {
@@ -136,7 +136,7 @@ export async function boot(cfg) {
     try {
       const s = await navigator.mediaDevices.getUserMedia({video: {facingMode: "user", width: {ideal: 1280}, height: {ideal: 720}}, audio: false});
       video.srcObject = s; await video.play();
-    } catch (e) { $("err").textContent = "開唔到鏡頭：" + e.message + "（請容許瀏覽器用鏡頭）"; return; }
+    } catch (e) { $("err").textContent = "無法開啟鏡頭：" + e.message + "（請允許瀏覽器使用鏡頭）"; return; }
     try { ac = new AudioContext(); } catch (e) {}
     $("start").classList.add("hidden"); $("hud").classList.remove("hidden"); $("bar").classList.remove("hidden");
     g.now = last = performance.now(); g.state = "play"; cfg.start(g); requestAnimationFrame(loop);
