@@ -21,12 +21,13 @@ let voices = [];
 const loadVoices = () => { voices = synth ? synth.getVoices() : []; };
 loadVoices(); synth?.addEventListener?.("voiceschanged", loadVoices);
 
-function voiceFor(lang) {
-  const rx = WANT[lang] || new RegExp("^" + lang.slice(0, 2), "i");
-  const exact = voices.filter(v => WANT[lang] ? rx.test(v.lang) : v.lang.replace("_", "-").toLowerCase() === lang.toLowerCase());
-  const list = exact.length ? exact : voices.filter(v => rx.test(v.lang) || (WANT[lang] && /^zh|^cmn/i.test(v.lang)));
-  const score = v => (/premium|enhanced|siri|優質|增強/i.test(v.name) ? 3 : 0) + (/google/i.test(v.name) ? 2 : 0) + (v.localService ? 1 : 0);
-  return list.sort((a, b) => score(b) - score(a))[0];
+const NICE = /samantha|ava|allison|karen|daniel|thomas|jacques|audrey|kyoko|o-ren|luciana|美佳|mei-?jia|善怡|sin-?ji/i;
+const ODD = /^(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|ralph)/i;   // macOS 的趣味聲音，不適合做旁白
+const score = v => (/premium|enhanced|siri|優質|增強|高音質/i.test(v.name) ? 3 : 0) + (NICE.test(v.name) || /google/i.test(v.name) ? 2 : 0) + (v.localService ? 1 : 0) - (ODD.test(v.name) ? 9 : 0);
+export function voiceFor(lang, all = voices) {
+  const code = v => v.lang.replace("_", "-").toLowerCase(), best = f => all.filter(f).sort((a, b) => score(b) - score(a))[0];
+  if (WANT[lang]) return best(v => WANT[lang].test(v.lang)) || best(v => /^(zh|cmn|yue)/i.test(v.lang));
+  return best(v => code(v) === lang.toLowerCase()) || best(v => code(v).startsWith(lang.slice(0, 2).toLowerCase())) || best(v => code(v).startsWith("en"));   // 沒有這種語言的聲音，就用英語聲音讀
 }
 export const hasVoice = lang => !!voices.find(v => WANT[lang].test(v.lang));
 
